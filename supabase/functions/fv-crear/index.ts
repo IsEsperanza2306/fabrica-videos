@@ -1,6 +1,7 @@
 // fv-crear: valida, cobra créditos y manda el trabajo a fal.
 // Las llaves (FAL_KEY, ANTHROPIC_API_KEY, service role) viven SOLO aquí, como secretos de Supabase.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
+import { ESTILOS, planear, type Plan } from "./cerebro.ts";
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SB_ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -41,33 +42,6 @@ const MENSAJES: Record<string, [number, string]> = {
   SIN_PERFIL: [403, "Tu cuenta no está activa."],
 };
 
-async function director(prompt: string, modo: string): Promise<string> {
-  if (!ANTHROPIC_KEY) return prompt;
-  try {
-    const r = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      signal: AbortSignal.timeout(20000),
-      headers: { "x-api-key": ANTHROPIC_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({
-        model: Deno.env.get("FV_MODELO_DIRECTOR") ?? "claude-haiku-5-5",
-        max_tokens: 700,
-        system:
-          "Eres director de fotografía y editor senior. Reescribe la idea del usuario como un prompt de video para un modelo de generación (HappyWan). " +
-          "Describe sujeto, acción, cámara (lente, movimiento, altura), luz, ambiente, ritmo y sonido. Si hay varias tomas, sepáralas con 'Toma 1:', 'Toma 2:'. " +
-          "Busca realismo de comercial premium, con profundidad, nada plano ni con aspecto de IA. Conserva marcas, modelos y textos que el usuario nombre. " +
-          "Si hay diálogo, mantenlo en el idioma del usuario. Responde solo con el prompt, sin comentarios, máximo 900 caracteres.",
-        messages: [{ role: "user", content: `Modo: ${modo}\nIdea: ${prompt}` }],
-      }),
-    });
-    if (!r.ok) return prompt;
-    const d = await r.json();
-    const t = (d?.content?.[0]?.text ?? "").trim();
-    return t.length >= 10 ? t.slice(0, 4000) : prompt;
-  } catch {
-    return prompt;
-  }
-}
-
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
   if (req.method !== "POST") return json(req, { error: "Método no permitido" }, 405);
@@ -94,6 +68,15 @@ Deno.serve(async (req) => {
   const resolucion = String(b.resolucion ?? "720p");
   const aspecto = ASPECTOS.includes(b.aspecto) ? b.aspecto : "9:16";
   const audio = b.audio !== false;
+  const estilo = ESTILOS[b.estilo] ? b.estilo : "libre";
+  // Plan aprobado por el usuario (viene de fv-director; puede haber editado el prompt)
+  let plan: Plan | null = null;
+  if (b.plan && typeof b.plan === "object" && typeof b.plan.prompt === "string") {
+    const pp = b.plan.prompt.trim();
+    if (pp.length < 20 || pp.length > 2000) return json(req, { error: "El prompt del plan debe tener entre 20 y 2,000 caracteres." }, 400);
+    if (JSON.stringify(b.plan).length > 20000) return json(req, { error: "El plan es demasiado largo." }, 400);
+    plan = { ...b.plan, prompt: pp } as Plan;
+  }
   let duracion: number | null = Math.round(Number(b.duracion ?? 5));
   if (modo === "editar") duracion = null;
   else if (!(duracion >= 2 && duracion <= 45)) return json(req, { error: "La duración va de 2 a 45 segundos." }, 400);
@@ -131,7 +114,7 @@ Deno.serve(async (req) => {
   const { data: trabajoId, error: errRes } = await admin.rpc("fv_reservar", {
     p_usuario: user.id, p_creditos: creditos, p_costo_usd: costoUsd,
     p_tope_usd: TOPE_USD, p_max_activos: MAX_ACTIVOS,
-    p_datos: { modo, prompt, resolucion, aspecto, duracion, audio, entradas, segundos_entrada: segundosEntrada, fal_endpoint: ENDPOINTS[modo] },
+    p_datos: { modo, prompt, resolucion, aspecto, duracion, audio, entradas, segundos_entrada: segundosEntrada, fal_endpoint: ENDPOINTS[modo], estilo },
   });
   if (errRes) {
     const k = Object.keys(MENSAJES).find((m) => errRes.message?.includes(m));
@@ -153,7 +136,13 @@ Deno.serve(async (req) => {
     };
     const firmarLista = async (ps: string[]) => (await Promise.all(ps.map(firmar))).filter(Boolean) as string[];
 
-    const promptFinal = b.mejorar_prompt ? await director(prompt, modo) : prompt;
+    if (!plan && b.mejorar_prompt && ANTHROPIC_KEY) {
+      plan = await planear(ANTHROPIC_KEY, {
+        idea: prompt, estilo, modo, duracion, aspecto,
+        referencias: { imagenes: entradas.imagenes.length, videos: entradas.videos.length, audios: entradas.audios.length, imagen_inicio: !!entradas.imagen_inicio, video_base: !!entradas.video },
+      }, Deno.env.get("FV_MODELO_DIRECTOR") ?? undefined);
+    }
+    const promptFinal = plan?.prompt ?? prompt;
     const input: Record<string, unknown> = { prompt: promptFinal, resolution: resolucion, audio, enable_safety_checker: true };
     if (["texto", "imagen", "referencias"].includes(modo)) input.aspect_ratio = aspecto;
     if (duracion) input.duration = duracion;
@@ -179,7 +168,7 @@ Deno.serve(async (req) => {
     if (!q.request_id) return await fallar("El motor de video no aceptó el trabajo.");
 
     await admin.from("fv_trabajos").update({
-      estado: "procesando", prompt_final: promptFinal, fal_request_id: q.request_id,
+      estado: "procesando", prompt_final: promptFinal, plan, fal_request_id: q.request_id,
       fal_status_url: q.status_url, fal_response_url: q.response_url, actualizado: new Date().toISOString(),
     }).eq("id", trabajoId);
 

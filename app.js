@@ -14,7 +14,7 @@ let perfil = { creditos: 0, es_admin: false };
 let tarifas = { "480p": 4, "720p": 7, "1080p": 13 };
 let sondeo = null;
 
-const estadoCrear = { modo: "texto", aspecto: "9:16" };
+const estadoCrear = { modo: "texto", aspecto: "9:16", plan: null };
 const estadoMejorar = { modo: "editar", segundos: 0, archivo: null };
 
 /* ───────── Utilidades */
@@ -228,7 +228,9 @@ $("#c-generar").addEventListener("click", async () => {
       modo, prompt, entradas, segundos_videos,
       resolucion: $("#c-res").value, aspecto: estadoCrear.aspecto,
       duracion: +$("#c-dur").value, audio: $("#c-audio").checked,
-      mejorar_prompt: $("#c-director").checked,
+      estilo: $("#c-estilo").value,
+      plan: estadoCrear.plan ? { ...estadoCrear.plan, prompt: $("#plan-prompt").value.trim() } : null,
+      mejorar_prompt: !estadoCrear.plan && $("#c-director").checked,
     });
     msg(nota, "Tu video está en producción. Lo verás en Mis videos.", "ok");
     $("#visor").classList.add("grabando");
@@ -242,6 +244,77 @@ $("#c-generar").addEventListener("click", async () => {
     btn.disabled = false;
   }
 });
+
+
+/* ───────── Director (el cerebro) */
+function referenciasActuales() {
+  return {
+    imagenes: estadoCrear.modo === "referencias" ? $("#c-refs-img").files.length : 0,
+    videos: estadoCrear.modo === "referencias" ? $("#c-refs-vid").files.length : 0,
+    audios: estadoCrear.modo === "referencias" ? $("#c-refs-aud").files.length : 0,
+    imagen_inicio: estadoCrear.modo === "imagen" && !!$("#c-img-inicio").files[0],
+    video_base: false,
+  };
+}
+
+function pintarPlan(plan) {
+  estadoCrear.plan = plan;
+  const caja = $("#c-plan");
+  if (!plan) {
+    caja.hidden = true;
+    $("#visor-dentro").replaceChildren(Object.assign(document.createElement("p"), { className: "visor-vacio", textContent: "Tu video aparece aquí" }));
+    return;
+  }
+  caja.hidden = false;
+  $("#plan-titulo").textContent = plan.titulo || "Plan del director";
+  $("#plan-idea").textContent = plan.idea || "";
+  $("#plan-tomas").replaceChildren(...(plan.tomas || []).map((t) => {
+    const li = document.createElement("li");
+    const a = Object.assign(document.createElement("span"), { className: "t", textContent: t.tiempo });
+    const b = Object.assign(document.createElement("span"), { className: "n", textContent: t.nombre });
+    const c = Object.assign(document.createElement("span"), { className: "d", textContent: t.que_se_ve });
+    const d = Object.assign(document.createElement("span"), { className: "d", textContent: [t.camara, t.sonido].filter(Boolean).join(". ") });
+    li.append(a, b, c, d);
+    return li;
+  }));
+  $("#plan-audio").textContent = plan.audio || "";
+  $("#plan-narracion").textContent = plan.narracion || "";
+  $("#plan-narracion-p").hidden = !plan.narracion;
+  $("#plan-prompt").value = plan.prompt || "";
+  $("#plan-consejos").replaceChildren(...(plan.consejos || []).map((t) => Object.assign(document.createElement("li"), { textContent: t })));
+  // Storyboard dentro del visor
+  const sb = document.createElement("div");
+  sb.className = "storyboard";
+  sb.append(...(plan.tomas || []).map((t) => {
+    const d = document.createElement("div");
+    d.append(Object.assign(document.createElement("b"), { textContent: t.tiempo }), document.createTextNode(`${t.nombre}: ${t.que_se_ve}`));
+    return d;
+  }));
+  $("#visor-dentro").replaceChildren(sb);
+}
+
+$("#c-planear").addEventListener("click", async () => {
+  const nota = $("#c-msg");
+  const idea = cPrompt.value.trim();
+  if (idea.length < 3) return msg(nota, "Escribe tu idea para que el director la planee.", "error");
+  const btn = $("#c-planear");
+  btn.disabled = true; btn.textContent = "El director está planeando…";
+  try {
+    const r = await llamar("fv-director", {
+      idea, estilo: $("#c-estilo").value, modo: estadoCrear.modo,
+      duracion: +$("#c-dur").value, aspecto: estadoCrear.aspecto, referencias: referenciasActuales(),
+    });
+    pintarPlan(r.plan);
+    msg(nota, "Revisa el plan. Puedes ajustar el prompt antes de generar.", "ok");
+    $("#c-plan").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (err) {
+    msg(nota, err.message, "error");
+  } finally {
+    btn.disabled = false; btn.textContent = "Volver a planear";
+  }
+});
+$("#plan-quitar").addEventListener("click", () => { pintarPlan(null); $("#c-planear").textContent = "Ver el plan del director"; });
+$("#c-estilo").addEventListener("change", () => { if (estadoCrear.plan) msg($("#c-msg"), "Cambiaste el estilo. Vuelve a planear para actualizar el plan."); });
 
 /* ───────── Mejorar */
 grupo("[data-mmodo]", "mmodo", (m) => {
@@ -301,7 +374,7 @@ $("#m-generar").addEventListener("click", async () => {
     await llamar("fv-crear", {
       modo: estadoMejorar.modo, prompt, entradas: { video, imagenes },
       segundos_videos: [estadoMejorar.segundos], resolucion: $("#m-res").value,
-      duracion: +$("#m-dur").value, audio: $("#m-audio").checked, mejorar_prompt: false,
+      duracion: +$("#m-dur").value, audio: $("#m-audio").checked, estilo: "libre", mejorar_prompt: $("#m-director").checked,
     });
     msg(nota, "Tu video está en producción. Lo verás en Mis videos.", "ok");
     await cargarPerfil();
@@ -324,7 +397,7 @@ async function cargarVideos() {
   if (DEMO) filas = demoTrabajos;
   else {
     const { data } = await sb.from("fv_trabajos")
-      .select("id, modo, prompt, resolucion, aspecto, duracion, estado, creditos_reservados, creditos_cobrados, salida_path, duracion_salida, error, creado")
+      .select("id, modo, prompt, resolucion, aspecto, duracion, estado, creditos_reservados, creditos_cobrados, salida_path, duracion_salida, error, creado, plan")
       .order("creado", { ascending: false }).limit(60);
     filas = data || [];
   }
@@ -359,7 +432,12 @@ async function cargarVideos() {
       s.textContent = ETIQUETA[f.estado] || f.estado;
       marco.append(s);
     }
-    $(".pieza-prompt", n).textContent = f.prompt;
+    $(".pieza-prompt", n).textContent = f.plan?.titulo ? `${f.plan.titulo}. ${f.prompt}` : f.prompt;
+    if (f.plan?.tomas?.length) {
+      const det = $(".pieza-plan", n);
+      det.hidden = false;
+      $("ol", det).replaceChildren(...f.plan.tomas.map((t) => Object.assign(document.createElement("li"), { textContent: `${t.tiempo} ${t.nombre}: ${t.que_se_ve}` })));
+    }
     const cr = f.creditos_cobrados ?? f.creditos_reservados;
     const partes = [MODO[f.modo], f.resolucion, f.duracion_salida ? `${Math.round(f.duracion_salida)} s` : f.duracion ? `${f.duracion} s` : null, `${fmtNum(cr)} créditos`];
     $(".pieza-meta", n).textContent = partes.filter(Boolean).join(", ");
@@ -449,6 +527,20 @@ const demoTrabajos = [
 ];
 async function demoLlamar(nombre, body) {
   await new Promise((r) => setTimeout(r, 600));
+  if (nombre === "fv-director") {
+    return { plan: {
+      titulo: "Amanecer en la sierra", idea: "La unidad domina la carretera al amanecer y termina en plano héroe.",
+      tomas: [
+        { tiempo: "0-2 s", nombre: "Gancho", que_se_ve: "Primer plano de la llanta levantando polvo en la curva", camara: "Lente 35 mm a ras de suelo, paneo rápido que frena", sonido: "Golpe grave y motor" },
+        { tiempo: "2-5 s", nombre: "Recorrido", que_se_ve: "La unidad completa avanza entre pinos con luz dorada", camara: "Dron que baja con dolly lateral, fondo desenfocado", sonido: "Música sube, viento" },
+        { tiempo: "5-8 s", nombre: "Plano héroe", que_se_ve: "La unidad frena y asienta la suspensión frente al valle", camara: "Push-in muy lento a la parrilla", sonido: "Remate musical y freno de aire" },
+      ],
+      audio: "Electrónica cinematográfica a 100 BPM, whoosh en cada corte, motor diésel real.",
+      narracion: "",
+      prompt: "Shot 1 (0-2s): low angle 35mm close-up of the truck's front tire kicking up dust on a mountain curve, fast pan that settles smoothly...",
+      consejos: ["Sube una foto de tu unidad real como referencia para que el motor respete el modelo."],
+    } };
+  }
   if (nombre === "fv-crear") {
     const cr = Math.ceil(((body.modo === "editar" ? 2 * Math.max(5, body.segundos_videos[0] || 0) : body.duracion)) * tarifas[body.resolucion]);
     perfil.creditos -= cr;

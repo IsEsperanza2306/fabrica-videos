@@ -3,6 +3,7 @@
 Portal propio para generar videos con IA: desde un prompt, desde una foto, con referencias, o mejorando un video existente (editar / alargar). Motor: HappyWan vía la API de fal.
 
 - **Portal:** GitHub Pages (este repo, archivos estáticos).
+- **Cerebro:** `supabase/functions/_shared/cerebro.ts` (copiado en cada función). Contiene las reglas de producción (motion orgánico, profundidad, sonido, estructura de 8 piezas, catálogo de estilos) que usa el director (Claude) para planear cada video antes de generarlo.
 - **Backend:** Supabase (`hupwqokiuvehouljvppv`): usuarios, créditos, trabajos, almacenamiento privado y edge functions `fv-crear` y `fv-estado`.
 
 ## Seguridad: por qué nadie puede usar tu API de fal
@@ -21,7 +22,9 @@ Portal propio para generar videos con IA: desde un prompt, desde una foto, con r
 | Nombre | Obligatorio | Para qué |
 |---|---|---|
 | `FAL_KEY` | Sí | Generar video con HappyWan |
-| `ANTHROPIC_API_KEY` | No | El "director" que pule el prompt |
+| `ANTHROPIC_API_KEY` | Sí, para el director | El cerebro que planea tomas, cámara, audio y prompt |
+| `FV_MODELO_DIRECTOR` | No | Modelo de Claude del director (`claude-sonnet-5-5` por defecto) |
+| `FV_PLANES_DIA` | No | Planes del director por usuario al día (30 por defecto) |
 | `FV_TOPE_DIARIO_USD` | No | Tope de gasto diario (15 por defecto) |
 | `FV_MAX_ACTIVOS` | No | Videos simultáneos por usuario (2 por defecto) |
 | `FV_PAUSA` | No | `1` para pausar la generación |

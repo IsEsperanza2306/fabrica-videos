@@ -64,7 +64,29 @@
       <textarea id="c-prompt" rows="6" maxlength="2000" placeholder="Una Foton Aumark blanca avanza por una carretera de montaña al amanecer. Toma aérea que baja hasta la parrilla, luz cálida, polvo suspendido."></textarea>
       <span class="contador" id="c-contador">0 / 2000</span>
     </label>
-    <label class="interruptor"><input type="checkbox" id="c-director" checked><span>Pulir mi idea con el director (cámara, luz y ritmo)</span></label>
+    <label>Estilo
+      <select id="c-estilo">
+        <option value="comercial">Comercial premium: producto o unidad con look de agencia</option>
+        <option value="redes" selected>Reel para redes: gancho y cortes rápidos</option>
+        <option value="explicativo">Explicativo en 8 piezas: cómo funciona algo, con narración</option>
+        <option value="libre">Libre: respeta mi idea y solo la pule</option>
+      </select>
+    </label>
+    <div class="director">
+      <button type="button" class="btn-secundario" id="c-planear">Ver el plan del director</button>
+      <label class="interruptor"><input type="checkbox" id="c-director" checked><span>Si no reviso el plan, que el director lo arme al generar</span></label>
+    </div>
+    <section class="plan" id="c-plan" hidden aria-label="Plan del director">
+      <div class="plan-cabeza"><h2 id="plan-titulo"></h2><button type="button" class="btn-texto" id="plan-quitar">Descartar plan</button></div>
+      <p class="plan-idea" id="plan-idea"></p>
+      <ol class="plan-tomas" id="plan-tomas"></ol>
+      <p class="plan-audio"><strong>Audio:</strong> <span id="plan-audio"></span></p>
+      <p class="plan-audio" id="plan-narracion-p"><strong>Narración:</strong> <span id="plan-narracion"></span></p>
+      <label>Prompt que recibirá el motor (puedes editarlo)
+        <textarea id="plan-prompt" rows="8" maxlength="2000"></textarea>
+      </label>
+      <ul class="plan-consejos" id="plan-consejos"></ul>
+    </section>
 
     <div class="subidas" data-solo="imagen">
       <label class="soltar">Foto inicial<input type="file" accept="image/jpeg,image/png,image/webp" id="c-img-inicio"><span class="archivo" data-para="c-img-inicio">Elige una imagen</span></label>
@@ -133,6 +155,7 @@
       </label>
     </div>
     <label class="interruptor"><input type="checkbox" id="m-audio" checked><span>Conservar o generar audio</span></label>
+    <label class="interruptor"><input type="checkbox" id="m-director" checked><span>Que el director convierta mis instrucciones en indicaciones de edición profesionales</span></label>
   </section>
   <section class="escenario">
     <div class="visor" id="m-visor" data-aspecto="9:16">
@@ -190,6 +213,7 @@
     <div class="pieza-info">
       <p class="pieza-prompt"></p>
       <p class="pieza-meta"></p>
+      <details class="pieza-plan" hidden><summary>Plan del director</summary><ol></ol></details>
       <div class="pieza-acciones"></div>
     </div>
   </article>

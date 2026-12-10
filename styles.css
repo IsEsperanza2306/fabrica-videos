@@ -135,6 +135,30 @@ output { color: var(--papel); font-variant-numeric: tabular-nums; }
 .accion { width: min(100%, 420px); text-align: center; }
 .costo { font-variation-settings: var(--ancho); font-weight: 800; font-size: 1.6rem; margin: 0 0 0.75rem; font-variant-numeric: tabular-nums; }
 
+/* Director */
+.btn-secundario { background: none; border: 1px solid var(--tungsteno); color: var(--tungsteno); border-radius: var(--radio-chico); padding: 0.7rem 1rem; font-weight: 600; cursor: pointer; }
+.btn-secundario:hover { background: var(--tungsteno-oscuro); }
+.btn-secundario:disabled { opacity: 0.5; cursor: wait; }
+.director { display: flex; flex-direction: column; gap: 0.75rem; }
+.plan { background: var(--pizarra); border: 1px solid var(--linea); border-left: 3px solid var(--tungsteno); border-radius: var(--radio-chico); padding: 1.1rem; display: flex; flex-direction: column; gap: 0.8rem; }
+.plan-cabeza { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.plan h2 { margin: 0; font-size: 1.15rem; }
+.plan-idea { margin: 0; color: var(--acero); }
+.plan-tomas { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.6rem; counter-reset: toma; }
+.plan-tomas li { display: grid; grid-template-columns: 4.2rem 1fr; gap: 0.2rem 0.8rem; font-size: 0.9rem; }
+.plan-tomas .t { color: var(--tungsteno); font-variant-numeric: tabular-nums; font-weight: 600; grid-row: span 3; }
+.plan-tomas .n { font-weight: 700; }
+.plan-tomas .d { color: var(--acero); }
+.plan-audio { margin: 0; font-size: 0.9rem; color: var(--acero); }
+.plan-audio strong { color: var(--papel); }
+.plan-consejos { margin: 0; padding-left: 1.1rem; color: var(--acero); font-size: 0.88rem; }
+.storyboard { position: absolute; inset: 44px 18px 44px; overflow: auto; display: flex; flex-direction: column; gap: 0.5rem; }
+.storyboard div { background: rgba(255,255,255,0.05); border-left: 2px solid var(--tungsteno); padding: 0.45rem 0.6rem; font-size: 0.8rem; border-radius: 3px; }
+.storyboard b { color: var(--tungsteno); font-variant-numeric: tabular-nums; margin-right: 0.4rem; }
+.pieza-plan { font-size: 0.85rem; color: var(--acero); }
+.pieza-plan summary { cursor: pointer; color: var(--papel); }
+.pieza-plan ol { padding-left: 1.1rem; margin: 0.4rem 0 0; }
+
 /* Galería */
 .encabezado { display: flex; justify-content: space-between; align-items: end; margin-bottom: 1.5rem; }
 .galeria { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 1.25rem; }
