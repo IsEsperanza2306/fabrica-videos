@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fábrica de Videos</title>
+<meta name="description" content="Crea videos con IA desde una idea, tus referencias o un video que ya tienes.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src https://fonts.gstatic.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://cdn.jsdelivr.net; img-src 'self' blob: data: https://*.supabase.co; media-src 'self' blob: https://*.supabase.co">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<script src="config.js"></script>
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="barra">
+  <a class="marca" href="#crear" aria-label="Fábrica de Videos, inicio"><span class="rec" aria-hidden="true"></span>Fábrica</a>
+  <nav class="pestanas" aria-label="Secciones">
+    <a href="#crear" data-tab="crear">Crear</a>
+    <a href="#mejorar" data-tab="mejorar">Mejorar</a>
+    <a href="#videos" data-tab="videos">Mis videos</a>
+    <a href="#creditos" data-tab="creditos">Créditos</a>
+    <a href="#admin" data-tab="admin" hidden id="tab-admin">Administrar</a>
+  </nav>
+  <div class="cuenta">
+    <span class="saldo" id="saldo" hidden></span>
+    <button class="btn-texto" id="btn-salir" hidden>Salir</button>
+  </div>
+</header>
+
+<div class="aviso" id="aviso-demo" hidden>Modo demostración: nada se guarda y no se generan videos reales.</div>
+
+<!-- Acceso -->
+<main id="acceso" class="acceso" hidden>
+  <div class="acceso-titulo">
+    <h1>Del prompt al video terminado.</h1>
+    <p>Escribe una idea, sube tus fotos o mejora un video que ya grabaste. Pagas solo por los segundos que generas.</p>
+  </div>
+  <form id="form-acceso" class="tarjeta acceso-form" novalidate>
+    <div class="seg" role="tablist" aria-label="Tipo de acceso">
+      <button type="button" class="activo" data-acceso="entrar" role="tab" aria-selected="true">Entrar</button>
+      <button type="button" data-acceso="registro" role="tab" aria-selected="false">Crear cuenta</button>
+    </div>
+    <label>Correo<input type="email" id="acc-email" autocomplete="email" required></label>
+    <label>Contraseña<input type="password" id="acc-pass" autocomplete="current-password" minlength="8" required></label>
+    <button class="btn-principal" type="submit" id="acc-enviar">Entrar</button>
+    <p class="nota" id="acc-msg" role="status"></p>
+  </form>
+</main>
+
+<!-- Crear -->
+<main id="vista-crear" class="vista estudio" hidden>
+  <section class="controles" aria-label="Configura tu video">
+    <h1 class="titulo-vista">Crear video</h1>
+    <div class="seg" role="radiogroup" aria-label="Punto de partida">
+      <button type="button" class="activo" data-modo="texto" role="radio" aria-checked="true">Solo texto</button>
+      <button type="button" data-modo="imagen" role="radio" aria-checked="false">Desde una foto</button>
+      <button type="button" data-modo="referencias" role="radio" aria-checked="false">Con referencias</button>
+    </div>
+
+    <label class="campo-prompt">Describe tu video
+      <textarea id="c-prompt" rows="6" maxlength="2000" placeholder="Una Foton Aumark blanca avanza por una carretera de montaña al amanecer. Toma aérea que baja hasta la parrilla, luz cálida, polvo suspendido."></textarea>
+      <span class="contador" id="c-contador">0 / 2000</span>
+    </label>
+    <label class="interruptor"><input type="checkbox" id="c-director" checked><span>Pulir mi idea con el director (cámara, luz y ritmo)</span></label>
+
+    <div class="subidas" data-solo="imagen">
+      <label class="soltar">Foto inicial<input type="file" accept="image/jpeg,image/png,image/webp" id="c-img-inicio"><span class="archivo" data-para="c-img-inicio">Elige una imagen</span></label>
+      <label class="soltar">Foto final (opcional)<input type="file" accept="image/jpeg,image/png,image/webp" id="c-img-fin"><span class="archivo" data-para="c-img-fin">Elige una imagen</span></label>
+    </div>
+    <div class="subidas" data-solo="referencias">
+      <label class="soltar">Fotos de referencia (hasta 10)<input type="file" accept="image/jpeg,image/png,image/webp" id="c-refs-img" multiple><span class="archivo" data-para="c-refs-img">Producto, persona o lugar</span></label>
+      <label class="soltar">Videos de referencia (hasta 3)<input type="file" accept="video/mp4,video/quicktime,video/webm" id="c-refs-vid" multiple><span class="archivo" data-para="c-refs-vid">Movimiento o estilo a imitar</span></label>
+      <label class="soltar">Audio de referencia (opcional)<input type="file" accept="audio/mpeg,audio/wav" id="c-refs-aud" multiple><span class="archivo" data-para="c-refs-aud">Voz o música, 2 a 45 s</span></label>
+    </div>
+
+    <fieldset class="ajustes">
+      <legend>Formato</legend>
+      <div class="seg compacto" id="c-aspecto" role="radiogroup" aria-label="Formato">
+        <button type="button" class="activo" data-aspecto="9:16" role="radio" aria-checked="true">Vertical 9:16</button>
+        <button type="button" data-aspecto="16:9" role="radio" aria-checked="false">Horizontal 16:9</button>
+        <button type="button" data-aspecto="1:1" role="radio" aria-checked="false">Cuadrado 1:1</button>
+      </div>
+    </fieldset>
+    <div class="fila">
+      <label>Calidad
+        <select id="c-res"><option value="480p">Borrador 480p</option><option value="720p" selected>Redes 720p</option><option value="1080p">Final 1080p</option></select>
+      </label>
+      <label>Duración <output id="c-dur-val">8 s</output>
+        <input type="range" id="c-dur" min="2" max="45" value="8">
+      </label>
+    </div>
+    <label class="interruptor"><input type="checkbox" id="c-audio" checked><span>Generar con audio (voz y ambiente)</span></label>
+  </section>
+
+  <section class="escenario" aria-label="Vista previa">
+    <div class="visor" id="visor" data-aspecto="9:16">
+      <span class="esq tl"></span><span class="esq tr"></span><span class="esq bl"></span><span class="esq br"></span>
+      <div class="visor-dentro" id="visor-dentro">
+        <p class="visor-vacio">Tu video aparece aquí</p>
+      </div>
+      <div class="visor-meta"><span id="visor-formato">9:16</span><span id="visor-tiempo">00:08</span></div>
+    </div>
+    <div class="accion">
+      <p class="costo" id="c-costo">56 créditos</p>
+      <button class="btn-principal grande" id="c-generar">Generar video</button>
+      <p class="nota" id="c-msg" role="status"></p>
+    </div>
+  </section>
+</main>
+
+<!-- Mejorar -->
+<main id="vista-mejorar" class="vista estudio" hidden>
+  <section class="controles" aria-label="Mejora un video">
+    <h1 class="titulo-vista">Mejorar un video</h1>
+    <label class="soltar grande">Tu video<input type="file" accept="video/mp4,video/quicktime,video/webm" id="m-video"><span class="archivo" data-para="m-video">MP4 o MOV, máximo 100 MB</span></label>
+    <div class="seg" role="radiogroup" aria-label="Qué hacer">
+      <button type="button" class="activo" data-mmodo="editar" role="radio" aria-checked="true">Editar con instrucciones</button>
+      <button type="button" data-mmodo="extender" role="radio" aria-checked="false">Alargar el video</button>
+    </div>
+    <label class="campo-prompt">Instrucciones
+      <textarea id="m-prompt" rows="5" maxlength="2000" placeholder="Cambia el cielo a atardecer, vuelve el fondo una nave industrial limpia y conserva la unidad tal cual."></textarea>
+    </label>
+    <label class="soltar">Fotos de apoyo (opcional)<input type="file" accept="image/jpeg,image/png,image/webp" id="m-refs" multiple><span class="archivo" data-para="m-refs">Logo, producto o estilo</span></label>
+    <div class="fila">
+      <label>Calidad
+        <select id="m-res"><option value="480p">Borrador 480p</option><option value="720p" selected>Redes 720p</option><option value="1080p">Final 1080p</option></select>
+      </label>
+      <label data-solo-m="extender">Segundos extra <output id="m-dur-val">5 s</output>
+        <input type="range" id="m-dur" min="2" max="30" value="5">
+      </label>
+    </div>
+    <label class="interruptor"><input type="checkbox" id="m-audio" checked><span>Conservar o generar audio</span></label>
+  </section>
+  <section class="escenario">
+    <div class="visor" id="m-visor" data-aspecto="9:16">
+      <span class="esq tl"></span><span class="esq tr"></span><span class="esq bl"></span><span class="esq br"></span>
+      <div class="visor-dentro" id="m-visor-dentro"><p class="visor-vacio">Sube un video para verlo aquí</p></div>
+      <div class="visor-meta"><span id="m-formato">Original</span><span id="m-tiempo">00:00</span></div>
+    </div>
+    <div class="accion">
+      <p class="costo" id="m-costo">Sube un video para calcular</p>
+      <button class="btn-principal grande" id="m-generar" disabled>Mejorar video</button>
+      <p class="nota" id="m-msg" role="status"></p>
+    </div>
+  </section>
+</main>
+
+<!-- Mis videos -->
+<main id="vista-videos" class="vista" hidden>
+  <div class="encabezado"><h1 class="titulo-vista">Mis videos</h1><button class="btn-texto" id="v-actualizar">Actualizar</button></div>
+  <div class="galeria" id="galeria"></div>
+</main>
+
+<!-- Créditos -->
+<main id="vista-creditos" class="vista" hidden>
+  <h1 class="titulo-vista">Créditos</h1>
+  <div class="creditos-cabeza">
+    <p class="saldo-grande"><span id="cr-saldo">0</span> créditos disponibles</p>
+    <a class="btn-principal" id="cr-recargar" target="_blank" rel="noopener">Pedir recarga</a>
+  </div>
+  <table class="tarifas">
+    <caption>Costo por segundo de video</caption>
+    <thead><tr><th scope="col">Calidad</th><th scope="col">Créditos por segundo</th><th scope="col">Video de 10 s</th></tr></thead>
+    <tbody id="cr-tarifas"></tbody>
+  </table>
+  <p class="nota">Si un video falla, te devolvemos sus créditos. Si el video entregado dura menos de lo pedido, te devolvemos la diferencia.</p>
+  <h2>Movimientos</h2>
+  <ul class="movs" id="cr-movs"></ul>
+</main>
+
+<!-- Administrar -->
+<main id="vista-admin" class="vista" hidden>
+  <h1 class="titulo-vista">Administrar</h1>
+  <div class="resumen" id="ad-resumen"></div>
+  <form class="tarjeta ad-form" id="ad-form">
+    <h2>Abonar créditos</h2>
+    <label>Correo del usuario<input type="email" id="ad-email" required></label>
+    <label>Créditos (negativo para descontar)<input type="number" id="ad-creditos" required step="1"></label>
+    <button class="btn-principal" type="submit">Abonar créditos</button>
+    <p class="nota" id="ad-msg" role="status"></p>
+  </form>
+</main>
+
+<template id="tpl-video">
+  <article class="pieza">
+    <div class="pieza-marco"></div>
+    <div class="pieza-info">
+      <p class="pieza-prompt"></p>
+      <p class="pieza-meta"></p>
+      <div class="pieza-acciones"></div>
+    </div>
+  </article>
+</template>
+</body>
+</html>
